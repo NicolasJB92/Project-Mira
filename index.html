@@ -1,0 +1,275 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover">
+<title>Mira — fragment your thoughts, find the pattern</title>
+
+<!-- PWA / iOS home-screen app -->
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="theme-color" content="#0f1115">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Mira">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="icon" type="image/png" href="icon-192.png">
+<style>
+  :root{
+    --bg:#0f1115; --panel:#171a21; --panel2:#1d212b; --line:#272c37;
+    --txt:#e8eaed; --dim:#9aa3b2; --accent:#6ee7b7; --accent2:#7dd3fc;
+    --warn:#fbbf24; --radius:14px;
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0;height:100%}
+  body{
+    background:var(--bg); color:var(--txt);
+    font:15px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;
+    -webkit-font-smoothing:antialiased;
+  }
+  .wrap{max-width:680px;margin:0 auto;
+    padding:0 calc(16px + env(safe-area-inset-right)) calc(120px + env(safe-area-inset-bottom)) calc(16px + env(safe-area-inset-left));}
+  header{padding:calc(22px + env(safe-area-inset-top)) 0 12px;display:flex;align-items:baseline;gap:10px}
+  header h1{font-size:20px;margin:0;letter-spacing:.5px}
+  header .tag{color:var(--dim);font-size:12px}
+  nav{display:flex;gap:6px;margin:6px 0 18px;position:sticky;top:env(safe-area-inset-top);background:var(--bg);padding:8px 0;z-index:5}
+  nav button{
+    flex:1;background:var(--panel);border:1px solid var(--line);color:var(--dim);
+    padding:9px;border-radius:10px;cursor:pointer;font-size:13px;font-weight:600;
+  }
+  nav button.active{color:var(--bg);background:var(--accent);border-color:var(--accent)}
+
+  /* composer */
+  .composer{background:var(--panel);border:1px solid var(--line);border-radius:var(--radius);padding:12px}
+  .composer textarea{
+    width:100%;background:transparent;border:0;color:var(--txt);resize:none;
+    font:inherit;min-height:64px;outline:none;
+  }
+  .composer .row{display:flex;align-items:center;gap:8px;margin-top:6px}
+  .composer .hint{color:var(--dim);font-size:12px;flex:1}
+  .composer button{
+    background:var(--accent);color:#062b1f;border:0;font-weight:700;
+    padding:8px 16px;border-radius:9px;cursor:pointer;
+  }
+  .composer button:disabled{opacity:.4;cursor:default}
+
+  /* memos */
+  .day{color:var(--dim);font-size:12px;margin:20px 0 8px;font-weight:600;text-transform:uppercase;letter-spacing:.6px}
+  .memo{background:var(--panel);border:1px solid var(--line);border-radius:var(--radius);padding:12px 14px;margin-bottom:10px}
+  .memo .meta{color:var(--dim);font-size:11px;margin-bottom:6px;display:flex;gap:8px;align-items:center}
+  .memo .body{white-space:pre-wrap;word-wrap:break-word}
+  .memo .body .hash{color:var(--accent2);cursor:pointer}
+  .memo .del{margin-left:auto;color:var(--dim);cursor:pointer;border:0;background:none;font-size:14px}
+  .memo .del:hover{color:#f87171}
+
+  .empty{color:var(--dim);text-align:center;padding:50px 20px;font-size:14px}
+
+  /* insights */
+  .card{background:var(--panel);border:1px solid var(--line);border-radius:var(--radius);padding:16px;margin-bottom:14px}
+  .card h3{margin:0 0 10px;font-size:14px;color:var(--accent)}
+  .stats{display:flex;gap:10px;flex-wrap:wrap}
+  .stat{flex:1;min-width:90px;background:var(--panel2);border-radius:10px;padding:12px;text-align:center}
+  .stat .n{font-size:24px;font-weight:700}
+  .stat .l{color:var(--dim);font-size:11px;margin-top:2px}
+  .chip{display:inline-flex;align-items:center;gap:6px;background:var(--panel2);border:1px solid var(--line);
+    padding:5px 10px;border-radius:20px;margin:3px 4px 3px 0;font-size:13px}
+  .chip b{color:var(--accent2)}
+  .bar{height:8px;background:var(--panel2);border-radius:5px;overflow:hidden;margin:4px 0}
+  .bar>i{display:block;height:100%;background:linear-gradient(90deg,var(--accent),var(--accent2))}
+  .heat{display:flex;gap:3px;align-items:flex-end;height:60px;margin-top:8px}
+  .heat>div{flex:1;background:var(--panel2);border-radius:3px 3px 0 0;min-height:3px;position:relative}
+  .heat>div>span{position:absolute;bottom:-16px;left:0;right:0;text-align:center;font-size:9px;color:var(--dim)}
+  .note{color:var(--dim);font-size:13px;line-height:1.6}
+  .note b{color:var(--txt)}
+  .pat{padding:10px 0;border-top:1px solid var(--line)}
+  .pat:first-child{border-top:0;padding-top:0}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <h1>Mira</h1>
+    <span class="tag">capture the fragment · find the pattern</span>
+  </header>
+
+  <nav>
+    <button id="tab-capture" class="active" onclick="show('capture')">Capture</button>
+    <button id="tab-insights" onclick="show('insights')">Insights</button>
+  </nav>
+
+  <!-- CAPTURE -->
+  <section id="view-capture">
+    <div class="composer">
+      <textarea id="input" placeholder="What's on your mind? Use #tags to label themes…"></textarea>
+      <div class="row">
+        <span class="hint">⌘/Ctrl + Enter to save · #tag to theme</span>
+        <button id="saveBtn" onclick="addMemo()" disabled>Save</button>
+      </div>
+    </div>
+    <div id="feed"></div>
+  </section>
+
+  <!-- INSIGHTS -->
+  <section id="view-insights" style="display:none"></section>
+</div>
+
+<script>
+const KEY = 'mira.memos.v1';
+let memos = load();
+
+function load(){ try{ return JSON.parse(localStorage.getItem(KEY)) || [] }catch(e){ return [] } }
+function save(){ localStorage.setItem(KEY, JSON.stringify(memos)) }
+
+const $ = s => document.querySelector(s);
+const input = $('#input');
+input.addEventListener('input', ()=> $('#saveBtn').disabled = !input.value.trim());
+input.addEventListener('keydown', e=>{
+  if((e.metaKey||e.ctrlKey) && e.key==='Enter'){ e.preventDefault(); addMemo(); }
+});
+
+function addMemo(){
+  const text = input.value.trim();
+  if(!text) return;
+  memos.unshift({ id:Date.now(), text, ts:Date.now() });
+  save(); input.value=''; $('#saveBtn').disabled=true;
+  renderFeed();
+}
+function delMemo(id){
+  if(!confirm('Delete this thought?')) return;
+  memos = memos.filter(m=>m.id!==id); save(); renderFeed();
+}
+
+function esc(s){ return s.replace(/[&<>]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;'}[c])) }
+function linkTags(s){ return esc(s).replace(/#([\p{L}\d_\-]+)/gu,'<span class="hash">#$1</span>') }
+function tagsOf(t){ return [...t.matchAll(/#([\p{L}\d_\-]+)/gu)].map(m=>m[1].toLowerCase()) }
+
+function dayLabel(ts){
+  const d=new Date(ts), now=new Date();
+  const same=(a,b)=>a.toDateString()===b.toDateString();
+  const yest=new Date(now); yest.setDate(now.getDate()-1);
+  if(same(d,now)) return 'Today';
+  if(same(d,yest)) return 'Yesterday';
+  return d.toLocaleDateString(undefined,{weekday:'long',month:'short',day:'numeric'});
+}
+function time(ts){ return new Date(ts).toLocaleTimeString(undefined,{hour:'numeric',minute:'2-digit'}) }
+
+function renderFeed(){
+  const feed = $('#feed');
+  if(!memos.length){ feed.innerHTML='<div class="empty">No thoughts yet.<br>Drop your first fragment above — even one word counts.</div>'; return; }
+  let html='', lastDay=null;
+  for(const m of memos){
+    const dl=dayLabel(m.ts);
+    if(dl!==lastDay){ html+=`<div class="day">${dl}</div>`; lastDay=dl; }
+    html+=`<div class="memo">
+      <div class="meta">${time(m.ts)}<button class="del" onclick="delMemo(${m.id})" title="Delete">✕</button></div>
+      <div class="body">${linkTags(m.text)}</div>
+    </div>`;
+  }
+  feed.innerHTML=html;
+}
+
+/* ---------- INSIGHTS (client-side pattern surfacing, no API) ---------- */
+const STOP = new Set('the a an and or but if then so to of in on at for with as is are was were be been being it its this that these those i you he she we they me my your our their him her them his hers do does did have has had will would can could should not no yes just really very much more most about into out up down over again from than too also like get got im ive dont cant am pm'.split(' '));
+
+function renderInsights(){
+  const v=$('#view-insights');
+  if(memos.length<2){
+    v.innerHTML='<div class="empty">Insights unlock as you capture.<br>Write a few thoughts over a few days and patterns will appear here.</div>';
+    return;
+  }
+  const now=Date.now(), DAY=864e5;
+  const days = new Set(memos.map(m=>new Date(m.ts).toDateString())).size;
+  const last7 = memos.filter(m=> now-m.ts < 7*DAY).length;
+
+  // tags
+  const tagCount={};
+  memos.forEach(m=>tagsOf(m.text).forEach(t=>tagCount[t]=(tagCount[t]||0)+1));
+  const topTags=Object.entries(tagCount).sort((a,b)=>b[1]-a[1]).slice(0,12);
+
+  // words (themes)
+  const wc={};
+  memos.forEach(m=>{
+    (m.text.toLowerCase().match(/[\p{L}]{3,}/gu)||[]).forEach(w=>{
+      if(STOP.has(w)) return; wc[w]=(wc[w]||0)+1;
+    });
+  });
+  const topWords=Object.entries(wc).filter(([,n])=>n>1).sort((a,b)=>b[1]-a[1]).slice(0,10);
+
+  // hour-of-day rhythm
+  const hours=new Array(24).fill(0);
+  memos.forEach(m=>hours[new Date(m.ts).getHours()]++);
+  const peakHour=hours.indexOf(Math.max(...hours));
+  // bucket into 6 x 4h blocks for compact heat
+  const blocks=[0,0,0,0,0,0];
+  hours.forEach((n,h)=>blocks[Math.floor(h/4)]+=n);
+  const blockMax=Math.max(...blocks,1);
+  const blockLabels=['12–4a','4–8a','8a–12p','12–4p','4–8p','8p–12a'];
+
+  // streak (consecutive days up to today/yesterday)
+  const daySet=new Set(memos.map(m=>new Date(m.ts).toDateString()));
+  let streak=0, cur=new Date();
+  if(!daySet.has(cur.toDateString())) cur.setDate(cur.getDate()-1); // allow yesterday
+  while(daySet.has(cur.toDateString())){ streak++; cur.setDate(cur.getDate()-1); }
+
+  // narrative observations
+  const obs=[];
+  if(topTags.length) obs.push(`Your mind keeps returning to <b>#${topTags[0][0]}</b> — it shows up in ${topTags[0][1]} of your notes. That recurrence is often a sign of an unresolved question or a core value worth examining.`);
+  if(topWords.length) obs.push(`Beyond tags, the words you reach for most are ${topWords.slice(0,3).map(w=>'<b>'+w[0]+'</b>').join(', ')}. The vocabulary we repeat quietly maps what's occupying us.`);
+  obs.push(`You tend to capture around <b>${fmtHour(peakHour)}</b>. Noticing <i>when</i> thoughts surface can reveal your reflective rhythm — many people find a consistent window where self-awareness peaks.`);
+  if(streak>=2) obs.push(`You're on a <b>${streak}-day</b> capture streak. Consistency, more than volume, is what lets patterns become visible over time.`);
+
+  v.innerHTML = `
+    <div class="card">
+      <div class="stats">
+        <div class="stat"><div class="n">${memos.length}</div><div class="l">thoughts</div></div>
+        <div class="stat"><div class="n">${days}</div><div class="l">days active</div></div>
+        <div class="stat"><div class="n">${last7}</div><div class="l">last 7 days</div></div>
+        <div class="stat"><div class="n">${streak}</div><div class="l">day streak</div></div>
+      </div>
+    </div>
+
+    ${topTags.length?`<div class="card">
+      <h3>Recurring themes (your tags)</h3>
+      ${topTags.map(([t,n])=>`<span class="chip">#${t} <b>${n}</b></span>`).join('')}
+    </div>`:''}
+
+    ${topWords.length?`<div class="card">
+      <h3>Words your mind circles</h3>
+      ${topWords.map(([w,n])=>{const pct=Math.round(n/topWords[0][1]*100);return `<div style="margin-bottom:8px"><div style="display:flex;justify-content:space-between;font-size:13px"><span>${w}</span><span class="note">${n}×</span></div><div class="bar"><i style="width:${pct}%"></i></div></div>`}).join('')}
+    </div>`:''}
+
+    <div class="card">
+      <h3>When you reflect</h3>
+      <div class="heat">
+        ${blocks.map((n,i)=>`<div style="height:${Math.max(8,n/blockMax*100)}%" title="${n} notes"><span>${blockLabels[i]}</span></div>`).join('')}
+      </div>
+      <div style="height:18px"></div>
+    </div>
+
+    <div class="card">
+      <h3>What I'm noticing</h3>
+      ${obs.map(o=>`<div class="pat note">${o}</div>`).join('')}
+      <div class="pat note" style="color:var(--dim);font-size:12px">These are simple, on-device observations — no data leaves your browser. We can later connect Claude for deeper, framework-based reflection (CBT, values, recurring narratives).</div>
+    </div>
+  `;
+}
+function fmtHour(h){ const ap=h<12?'am':'pm'; const hr=h%12||12; return hr+' '+ap; }
+
+/* ---------- view switching ---------- */
+function show(view){
+  const cap=view==='capture';
+  $('#view-capture').style.display=cap?'':'none';
+  $('#view-insights').style.display=cap?'none':'';
+  $('#tab-capture').classList.toggle('active',cap);
+  $('#tab-insights').classList.toggle('active',!cap);
+  if(cap) renderFeed(); else renderInsights();
+}
+
+renderFeed();
+
+// Register service worker so the app works offline once installed.
+if('serviceWorker' in navigator && location.protocol.startsWith('http')){
+  navigator.serviceWorker.register('sw.js').catch(()=>{});
+}
+</script>
+</body>
+</html>
